@@ -1,0 +1,198 @@
+<!DOCTYPE html><html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Divisi Keamanan</title>
+  <style>
+    body { font-family: Arial, sans-serif; background:#f4f6f8; margin:0; }
+    header { background:#1f2937; color:#fff; padding:15px; text-align:center; }
+    .container { padding:16px; }
+    .card { background:#fff; padding:16px; border-radius:8px; margin-bottom:16px; box-shadow:0 2px 4px rgba(0,0,0,0.1); }
+    input, select, textarea, button {
+      width:100%; padding:10px; margin-top:8px; border-radius:6px; border:1px solid #ccc;
+    }
+    button { background:#2563eb; color:white; border:none; font-weight:bold; cursor:pointer; }
+    button:hover { background:#1d4ed8; }
+    table { width:100%; border-collapse: collapse; }
+    th, td { border:1px solid #ddd; padding:8px; font-size:14px; }
+    th { background:#e5e7eb; }
+  </style>
+</head>
+<body><header>
+  <h2>Sistem Divisi Keamanan</h2>
+</header><div class="container">  <!-- LOGIN -->  <div class="card">
+    <h3>Login Anggota</h3>
+    <input type="text" id="nama" placeholder="Nama Anggota" />
+    <select id="role">
+      <option value="anggota">Anggota</option>
+      <option value="admin">Admin</option>
+    </select>
+    <button onclick="login()">Masuk</button>
+  </div>  <!-- LAPORAN -->  <div class="card" style="display:none;">
+    <h3>Laporan Kejadian</h3>
+    <input type="text" id="siswa" placeholder="Nama Siswa" />
+    <input type="text" id="kelas" placeholder="Kelas" />
+    <select id="jenis">
+      <option>Terlambat</option>
+      <option>Atribut</option>
+      <option>Keributan</option>
+      <option>Lainnya</option>
+    </select>
+    <textarea id="keterangan" placeholder="Keterangan"></textarea>
+    <button onclick="simpanLaporan()">Simpan Laporan</button>
+  </div>  <!-- DATA -->  <div class="card" style="display:none;">
+    <h3>Data Pelanggaran</h3>
+    <canvas id="grafikPelanggaran" height="200"></canvas>
+    <canvas id="grafikPerKelas" height="200" style="margin-top:20px;"></canvas>
+    <canvas id="grafikPerKelas" height="200" style="margin-top:20px;"></canvas>
+    <table>
+      <thead>
+        <tr>
+          <th>Nama</th>
+          <th>Kelas</th>
+          <th>Jenis</th>
+          <th>Petugas</th>
+          <th>Waktu</th>
+          <th>Keterangan</th>
+        </tr>
+      </thead>
+      <tbody id="tabelData"></tbody>
+    </table>
+  </div></div><!-- Firebase SDK --><script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js">  // AMBIL DATA DARI FIREBASE (ADMIN SAJA)
+  function loadData() {
+    if (role !== 'admin') return;
+
+    const tbody = document.getElementById('tabelData');
+    tbody.innerHTML = '';
+
+    database.ref('laporan').on('value', (snapshot) => {
+      tbody.innerHTML = '';
+      const jenisCount = {};
+      const kelasCount = {};
+
+      snapshot.forEach((child) => {
+        const d = child.val();
+        jenisCount[d.jenis] = (jenisCount[d.jenis] || 0) + 1;
+        kelasCount[d.kelas] = (kelasCount[d.kelas] || 0) + 1;
+
+        const row = `<tr>
+          <td>${d.siswa}</td>
+          <td>${d.kelas}</td>
+          <td>${d.jenis}</td>
+          <td>${d.petugas}</td>
+          <td>${d.waktu}</td>
+          <td>${d.keterangan}</td>
+        </tr>`;
+        tbody.innerHTML += row;
+      });
+
+      renderChart(jenisCount, kelasCount);
+    });
+        const row = `<tr>
+          <td>${d.siswa}</td>
+          <td>${d.kelas}</td>
+          <td>${d.jenis}</td>
+          <td>${d.petugas}</td>
+          <td>${d.waktu}</td>
+          <td>${d.keterangan}</td>
+        </tr>`;
+        tbody.innerHTML += row;
+      });
+    });
+  }
+
+  // PANGGIL SAAT ADMIN LOGIN
+  auth.onAuthStateChanged(() => {
+    if (role === 'admin') loadData();
+  });
+</script><script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script><script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script><script src="https://cdn.jsdelivr.net/npm/chart.js"></script><script>
+  // KONFIGURASI FIREBASE (GANTI DENGAN PUNYA KAMU)
+  const firebaseConfig = {
+    apiKey: "API_KEY_KAMU",
+    authDomain: "PROJECT_ID.firebaseapp.com",
+    databaseURL: "https://PROJECT_ID-default-rtdb.firebaseio.com",
+    projectId: "PROJECT_ID",
+    storageBucket: "PROJECT_ID.appspot.com",
+    messagingSenderId: "SENDER_ID",
+    appId: "APP_ID"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  const database = firebase.database();
+  const auth = firebase.auth();
+
+
+  let user = "";
+  let role = "";
+
+  function login() {
+    const namaInput = document.getElementById('nama').value.trim();
+    role = document.getElementById('role').value;
+
+    if (!namaInput) {
+      alert('Nama wajib diisi');
+      return;
+    }
+
+    // LOGIN ANONYM (IDENTITAS DISIMPAN DI DATABASE)
+    auth.signInAnonymously()
+      .then((cred) => {
+        user = namaInput;
+        const uid = cred.user.uid;
+
+        // SIMPAN DATA USER & ROLE
+        database.ref('users/' + uid).set({
+          nama: user,
+          role: role
+        });
+
+        alert('Login sebagai ' + user + ' (' + role + ')');
+
+        document.querySelectorAll('.card')[1].style.display = 'block';
+        if (role === 'anggota') {
+          document.querySelectorAll('.card')[2].style.display = 'none';
+        } else {
+          document.querySelectorAll('.card')[2].style.display = 'block';
+          loadData();
+        }
+      })
+  }
+
+  function simpanLaporan() {
+    const siswa = document.getElementById('siswa').value.trim();
+    const kelas = document.getElementById('kelas').value.trim();
+    const jenis = document.getElementById('jenis').value;
+    const ket = document.getElementById('keterangan').value.trim();
+
+    if (!user) {
+      alert('Silakan login terlebih dahulu');
+      return;
+    }
+
+    if (!siswa || !kelas || !ket) {
+      alert('Semua kolom WAJIB diisi.');
+      return;
+    }
+
+    const waktu = new Date().toLocaleString('id-ID');
+
+    const data = {
+      siswa: siswa,
+      kelas: kelas,
+      jenis: jenis,
+      keterangan: ket,
+      petugas: user,
+      role: role,
+      waktu: waktu
+    };
+
+    database.ref('laporan').push(data);
+
+    alert('Laporan tersimpan');
+
+    document.getElementById('siswa').value = "";
+    document.getElementById('kelas').value = "";
+    document.getElementById('keterangan').value = "";
+  }
+</script></body>
+</html>
